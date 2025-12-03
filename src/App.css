@@ -1,0 +1,185 @@
+/* -------------------------
+   Orb wrapper + mask (clipping)
+   ------------------------- */
+.orb-parent {
+  --orb-size: 300px;
+  display: inline-block;
+  width: min(80vw, var(--orb-size));
+  max-width: var(--orb-size);
+}
+
+.orb-mask {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  isolation: isolate;
+  background: transparent;
+  --orb-cycle: 4.6s; /* change loop speed here */
+}
+
+/* Canvas/container must sit ABOVE glows so glows show only through transparent parts
+   of the shader (the hollow). Make sure the shader produces transparency where you want glows. */
+.orb-mask > .orb-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4; /* canvas above glows */
+  pointer-events: none;
+  background: transparent !important; /* ensure transparency */
+}
+
+/* -------------------------
+   Shared glow defaults
+   ------------------------- */
+/* Use CSS vars set by JS: --gx-*, --gy-*, --gsize-*, --gop-* */
+.orb-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Move via transform so mask clipping is reliable and smooth */
+  transform: translate(-50%, -50%) translate(var(--gx, 0px), var(--gy, 0px))
+    scale(var(--gscale, 1));
+  transform-origin: 50% 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  z-index: 2; /* below canvas but above mask background */
+  will-change: transform, opacity, filter, width, height;
+  background-repeat: no-repeat;
+  /* default width/height will be overridden by per-glow vars */
+  width: var(--gsize, 100%);
+  height: var(--gsize, 100%);
+  opacity: var(--gop, 1);
+  filter: blur(14px);
+  transition: none; /* rely on animations & JS for motion */
+}
+
+/* -------------------------
+   3 main color glows (no white center)
+   ------------------------- */
+/* set primary RGB triplets on .orb-mask (JS or inline style can override) */
+.orb-mask {
+  --c1: 0, 209, 255; /* cyan - keep this */
+  --c2: 234, 177, 252; /* CHANGED: less saturated pink with more blue (was 255, 45, 136) */
+  --c3: 122, 102, 255; /* violet - keep this or make it more blue like 100, 120, 255 */
+}
+
+/* Each glow uses a color-first radial gradient so there is no transparent hole */
+.orb-glow-1 {
+  background: radial-gradient(
+    circle at var(--cx-1, 40%) var(--cy-1, 40%),
+    rgba(var(--c1), 1) 0%,
+    rgba(var(--c1), 0.8) 20%,
+    rgba(var(--c2), 0.45) 55%,
+    transparent 100%
+  );
+  width: var(--gsize-1, 62%);
+  height: var(--gsize-1, 62%);
+  opacity: calc(var(--gop-1, 0) * 0.7);
+}
+
+.orb-glow-2 {
+  background: radial-gradient(
+    circle at var(--cx-2, 40%) var(--cy-2, 40%),
+    rgba(var(--c2), 1) 0%,
+    rgba(var(--c2), 0.8) 20%,
+    rgba(var(--c2), 0.45) 55%,
+    /* <-- blend second color */ rgba(var(--c3), 0.25) 75%,
+    /* <-- blend third color */ transparent 100%
+  );
+  width: var(--gsize-2, 58%);
+  height: var(--gsize-2, 58%);
+  opacity: calc(var(--gop-2, 0) * 0.7);
+}
+
+.orb-glow-3 {
+  background: radial-gradient(
+    circle at var(--cx-3, 40%) var(--cy-3, 40%),
+    rgba(var(--c3), 1) 0%,
+    rgba(var(--c3), 0.8) 20%,
+    rgba(var(--c3), 0.45) 55%,
+    /* <-- blend second color */ rgba(var(--c3), 0.25) 75%,
+    /* <-- blend third color */ transparent 100%
+  );
+  width: var(--gsize-3, 70%);
+  height: var(--gsize-3, 70%);
+  opacity: calc(var(--gop-3, 0) * 0.7);
+}
+
+/* -------------------------
+   Pulse animation only — XY motion comes from JS via --gx / --gy
+   This avoids the "one-by-one" feel and makes spatial motion repeatable.
+   ------------------------- */
+.orb-mask.orb-animate .orb-glow-1,
+.orb-mask.orb-animate .orb-glow-2,
+.orb-mask.orb-animate .orb-glow-3 {
+  animation: glow-pulse var(--orb-cycle) ease-in-out infinite;
+}
+
+/* Slight stagger just to create a handoff but main position is JS-driven */
+.orb-mask.orb-animate .orb-glow-2 {
+  animation-delay: calc(var(--orb-cycle) * 0.12);
+}
+.orb-mask.orb-animate .orb-glow-3 {
+  animation-delay: calc(var(--orb-cycle) * 0.28);
+}
+
+/* pulse keyframes: crisp at peak (low blur), softer while fading */
+@keyframes glow-pulse {
+  0% {
+    filter: blur(18px);
+  }
+  50% {
+    filter: blur(10px);
+  }
+  100% {
+    filter: blur(24px);
+  }
+}
+
+/* -------------------------
+   Responsive: reduce blur & cycle on small screens
+   ------------------------- */
+@media (max-width: 900px) {
+  .orb-mask {
+    --orb-cycle: 4s;
+  }
+  .orb-glow {
+    filter: blur(10px);
+  }
+  .orb-glow-1 {
+    width: var(--gsize-1, 66%);
+    height: var(--gsize-1, 66%);
+  }
+  .orb-glow-2 {
+    width: var(--gsize-2, 62%);
+    height: var(--gsize-2, 62%);
+  }
+  .orb-glow-3 {
+    width: var(--gsize-3, 70%);
+    height: var(--gsize-3, 70%);
+  }
+}
+
+@media (max-width: 480px) {
+  .orb-mask {
+    --orb-cycle: 3.6s;
+  }
+  .orb-glow {
+    filter: blur(8px);
+  }
+  .orb-glow-1 {
+    width: var(--gsize-1, 72%);
+    height: var(--gsize-1, 72%);
+  }
+  .orb-glow-2 {
+    width: var(--gsize-2, 68%);
+    height: var(--gsize-2, 68%);
+  }
+  .orb-glow-3 {
+    width: var(--gsize-3, 78%);
+    height: var(--gsize-3, 78%);
+  }
+}
